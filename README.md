@@ -179,6 +179,7 @@ Back up the flash first (see Item table) if you ever add them.
 - Protocol notes: GMMan, [tama-para-research](https://github.com/GMMan/tama-para-research) (also the sprite format
   used by `make_icons.py`). Item names and ids were checked against a Paradise ROM dump and the community
   item list. Paramix Studio was used as a way to read the ROM; none of its code is included.
+- Built with help from Claude (Anthropic) as a coding assistant. Tested on real hardware by Dave Barsh.
 - Licence: MIT, see LICENSE. It covers this code only, not the Tamagotchi game, its data or artwork.
 - Tamagotchi is a trademark of Bandai. This project contains no firmware, ROM data or game graphics: you need
   your own Paradise, your own secret and (for pictures) your own ROM dump.
