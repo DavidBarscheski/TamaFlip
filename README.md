@@ -77,15 +77,24 @@ The item picker has 7 categories (food, snack, small toy, large toy, planet hat,
 If `/ext/apps_data/tamaflip/icons.bin` exists, the item row and the running screen show a 24x24
 black-and-white picture of the item to the left of its name. Without the file the app looks as before.
 
-The pictures are Bandai's artwork, so they are not included. Build the file from your own ROM dump on a PC
-with Python and Pillow (`pip install pillow`):
+The pictures are Bandai's artwork, so they are not included. You make the file yourself from your own Paradise:
 
-    python3 make_icons.py tamadump.bin tama_items.h icons.bin
+1. **Dump your Paradise's flash** (a 16 MB backup, read-only). Paramix Studio can do this over a USB-UART link;
+   the Flipper's built-in **USB-UART Bridge** app (under GPIO) works for that at 460800 baud. Save it as, for
+   example, `tamadump.bin`. Keep this file private too.
+2. **Install Python 3 and Pillow:** `pip install pillow`.
+3. **Run the script** in this folder (on Windows use `py` instead of `python3`):
 
-then copy `icons.bin` to that SD card folder with qFlipper. The script reads the ROM's sprite pack (format
-from GMMan/tama-para-research), takes each item's sprite number from its ROM record, crops and shrinks the
-first frame, keeps dark outlines solid and lightly dithers the mid tones. It needs the same item table as the
-app (`tama_items.h`); the app ignores a file made for a different item count. Keep `icons.bin` to yourself.
+       python3 make_icons.py tamadump.bin tama_items.h icons.bin
+
+   It prints how many items got a picture; all 385 should.
+4. **Copy `icons.bin`** to `/ext/apps_data/tamaflip/` on the Flipper's SD card with qFlipper, next to `secret.txt`,
+   and start the app. The header should still say "Key OK" and the item row shows the picture.
+
+How it works: the script reads the ROM's sprite pack (format from GMMan/tama-para-research), takes each item's
+sprite number from its ROM record, crops and shrinks the first frame, keeps dark outlines solid and lightly dithers
+the mid tones. It needs the same item table as the app (`tama_items.h`); the app ignores a file made for a different
+item count. Keep `icons.bin` to yourself.
 
 ## What a real Paradise does (from logs)
 
