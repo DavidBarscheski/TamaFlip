@@ -1,0 +1,15 @@
+# never commit these
+secret.txt
+tamadump.bin
+*.bin
+log.txt
+dist/
+.vscode/
+*.il
+CLAUDE_REVIEW.md
+ildis.py
+tools/ildis.py
+ref_vectors.h.bak
+# host test binaries
+test_host
+test_parse
