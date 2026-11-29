@@ -4,7 +4,7 @@ Send gift items to a Tamagotchi Paradise from a Flipper Zero.
 
 Version 1.0.0 (see CHANGELOG.md). Unofficial fan project, not affiliated with Bandai.
 
-![Menu](screenshots/menu.png) ![Menu with a long item name](screenshots/menu-long-name.png)
+![Menu](screenshots/menu.png)
 
 Talks to a Tamagotchi Paradise over its 3-prong UART link ("TCP" protocol from
 GMMan/tama-para-research, with details confirmed from the disassembled PatchiLab.dll and then
