@@ -1,0 +1,14 @@
+App(
+    appid="tama_paradise",
+    name="TamaFlip",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="tama_para_app",
+    requires=["gui"],
+    stack_size=6 * 1024,
+    fap_category="GPIO",
+    sources=["tama_para.c", "tcp_proto.c"],
+    fap_icon="icon.png",
+    fap_version="1.0",
+    fap_author="Dave Barsh",
+    fap_description="Send gift items to a Tamagotchi Paradise over its 3-prong link.",
+)
