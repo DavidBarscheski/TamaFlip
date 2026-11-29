@@ -1,5 +1,5 @@
 App(
-    appid="tama_paradise",
+    appid="tamaflip",
     name="TamaFlip",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="tama_para_app",

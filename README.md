@@ -28,7 +28,7 @@ This wiring worked on the first real test.
 Data packets are encrypted with a shared secret that the protocol spec does not publish.
 The app reads it from the SD card, it is not compiled in:
 
-    /ext/apps_data/tama_paradise/secret.txt
+    /ext/apps_data/tamaflip/secret.txt
 
 Contents: the ASCII string only, saved as plain ASCII or UTF-8 (a leading BOM, and spaces or
 newlines around the text, are ignored). The app checks the file and says so (a gift without a usable secret shows the reason on the result screen):
@@ -74,7 +74,7 @@ The item picker has 7 categories (food, snack, small toy, large toy, planet hat,
 
 ## Item pictures (optional)
 
-If `/ext/apps_data/tama_paradise/icons.bin` exists, the item row and the running screen show a 24x24
+If `/ext/apps_data/tamaflip/icons.bin` exists, the item row and the running screen show a 24x24
 black-and-white picture of the item to the left of its name. Without the file the app looks as before.
 
 The pictures are Bandai's artwork, so they are not included. Build the file from your own ROM dump on a PC
@@ -111,7 +111,7 @@ Command lines are parsed strictly: `PKT n` and `ENQ n` need a space and plain di
 
 ## Log file
 
-Every Ping and gift appends to `/ext/apps_data/tama_paradise/log.txt`: each line sent (`>`) and received (`<`),
+Every Ping and gift appends to `/ext/apps_data/tamaflip/log.txt`: each line sent (`>`) and received (`<`),
 chunk summaries, status messages (`#`), the result, a build date/time header and the item id, with times in
 milliseconds. It never contains the secret. The lines are kept in RAM during the action and written when it
 ends (an SD write in the middle of the exchange can stall long enough for the Tama to give up), so a run that

@@ -3,7 +3,7 @@
 
     python3 make_icons.py tamadump.bin tama_items.h icons.bin
 
-Copy icons.bin to the Flipper SD card as /ext/apps_data/tama_paradise/icons.bin.
+Copy icons.bin to the Flipper SD card as /ext/apps_data/tamaflip/icons.bin.
 The pictures are Bandai's artwork, so the file stays with you: do not publish it.
 Needs Pillow (pip install pillow). The sprite format is from GMMan/tama-para-research
 (formats/sprites.md, formats/archive.md); this decoder is written from that description.

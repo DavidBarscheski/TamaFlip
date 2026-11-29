@@ -1,4 +1,4 @@
-// Tamagotchi Paradise tool for Flipper Zero.
+// TamaFlip: Tamagotchi Paradise gift tool for Flipper Zero.
 //
 // Wiring (Flipper GPIO header, USART): pin 13 = TX, pin 14 = RX, pin 8/11/18 = GND.
 // Paradise prongs, left to right: TX, GND, RX. Cross them over:
@@ -412,7 +412,7 @@ static int draw_item_name(Canvas* canvas, int cx, int y, int max_w, const char* 
 }
 
 static void draw_menu(Canvas* canvas, App* app) {
-    draw_header(canvas, "TAMA PARADISE", app->secret_len ? "Key OK" : "No key");
+    draw_header(canvas, "TAMAFLIP", app->secret_len ? "Key OK" : "No key");
 
     // category row
     canvas_set_font(canvas, FontSecondary);
