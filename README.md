@@ -57,6 +57,8 @@ The menu has three rows: category, item and the buttons **Send gift** / **Ping**
 - While an action runs the screen tells you what to do on the Tama, with a countdown bar for the 60 s waits.
   Back stops it. When it ends a result screen (Gift sent / Didn't work / Cancelled) shows; any key closes it.
   A second Back on the menu exits.
+- **Hold Up for about two seconds** on the menu (the header says "Keep holding...") turns the screen 180 degrees (for a Flipper mounted upside down in an adapter). The buttons
+  follow the screen, and the choice is saved in `/ext/apps_data/tamaflip/settings.txt`. Hold Up again to turn it back.
 - The header shows "Key OK" or "No key" depending on whether the secret file loaded.
 
 - **Ping** sends ECHO REQ and waits for ECHO REP (no secret needed). The Paradise answers when it is
@@ -132,6 +134,11 @@ qFlipper to share it.
 `tama_items.h` has 385 items: 235 from PatchiLab.dll (id, category, cost; names corrected against a real ROM dump)
 plus 150 taken from a Paradise ROM dump, each in its own category. The 150 have no known cost (0). Fixed items
 (Milk, Pellets and similar), one nameless id (6018) and "INFORMATION" are left out.
+
+The table is the union of seven ROM dumps (the original plus Land, Water, Sky, Jade Forest, Tropical and Glacier).
+Each edition ships only part of it (239 to 336 items), so the app lists every item but does not know which ones
+your Tama accepts. An item from another edition may be refused or not show up. The only ids in the dumps that are
+not in the app are internal ones (5001, 5002, 5999, 6000, 6001, 6453, 7998).
 
 How the ROM list was found: the item records are 46 bytes each in three tables, with the item id in the first
 16-bit word, a text number in the second and the category in word 11 (1 food, 2 snack, 3 small toy, 4 large toy,

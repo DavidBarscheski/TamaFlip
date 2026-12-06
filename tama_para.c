@@ -29,11 +29,13 @@
 #define SECRET_MAX 64
 #define LOG_PATH APP_DATA_PATH("log.txt")
 #define LOG_MAX_BYTES 65536
+#define SETTINGS_PATH APP_DATA_PATH("settings.txt") // one character: 1 = screen flipped
 #define ICON_PATH APP_DATA_PATH("icons.bin") // optional item pictures, built by tools/make_icons.py
 #define ICON_W 24
 #define ICON_H 24
 #define ICON_BYTES (ICON_W / 8 * ICON_H)
 #define ICON_HDR 8
+#define FLIP_HOLD_MS 2000 // hold Up this long (after the long-press event) to flip the screen
 #define UI_WAIT_MS 60000 // the app waits this long for the Tama to start and for the player to choose
 
 typedef enum { ActPing, ActGift } Action;
@@ -89,6 +91,11 @@ typedef struct {
     bool act_ping; // Action row: false = Send gift, true = Ping
     uint8_t icon[ICON_BYTES]; // picture of the selected item (XBM, 1 = black)
     bool icon_ok; // false when icons.bin is missing or has no picture for this item
+    bool flip; // screen turned 180 degrees (hold Up on the menu); saved on the SD card
+    bool up_held; // Up was held long: ignore its auto-repeat so the cursor does not run away
+    bool flip_pending; // Up is being held for the flip: the header shows a hint
+    bool flip_done; // the flip already happened during this hold
+    uint32_t up_t0; // tick when the hold started
 
     // running / result state (guarded by mutex)
     uint8_t run_action;
@@ -165,6 +172,40 @@ static void load_icon(App* app) {
     if(ok) memcpy(app->icon, tmp, ICON_BYTES);
     app->icon_ok = ok;
     furi_mutex_release(app->mutex);
+}
+
+// ------------------------------------------------------------ screen flip setting
+
+static void load_flip(App* app) {
+    app->flip = false;
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    File* file = storage_file_alloc(storage);
+    if(storage_file_open(file, SETTINGS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char c = 0;
+        if(storage_file_read(file, &c, 1) == 1) app->flip = (c == '1');
+    }
+    storage_file_close(file);
+    storage_file_free(file);
+    furi_record_close(RECORD_STORAGE);
+}
+
+static void save_flip(App* app) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_mkdir(storage, APP_DATA_PATH(""));
+    File* file = storage_file_alloc(storage);
+    if(storage_file_open(file, SETTINGS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        char c = app->flip ? '1' : '0';
+        storage_file_write(file, &c, 1);
+    }
+    storage_file_close(file);
+    storage_file_free(file);
+    furi_record_close(RECORD_STORAGE);
+}
+
+// The GUI also swaps the keys when the screen is flipped, so Up stays "up" on the screen.
+static void apply_flip(App* app) {
+    view_port_set_orientation(
+        app->view_port, app->flip ? ViewPortOrientationHorizontalFlip : ViewPortOrientationHorizontal);
 }
 
 // ------------------------------------------------------------ secret
@@ -412,7 +453,7 @@ static int draw_item_name(Canvas* canvas, int cx, int y, int max_w, const char* 
 }
 
 static void draw_menu(Canvas* canvas, App* app) {
-    draw_header(canvas, "TAMAFLIP", app->secret_len ? "Key OK" : "No key");
+    draw_header(canvas, "TAMAFLIP", app->flip_pending ? "Keep holding..." : (app->secret_len ? "Key OK" : "No key"));
 
     // category row
     canvas_set_font(canvas, FontSecondary);
@@ -671,6 +712,8 @@ int32_t tama_para_app(void* p) {
     furi_hal_serial_async_rx_start(app->serial, serial_rx_cb, app, false);
 
     app->view_port = view_port_alloc();
+    load_flip(app);
+    apply_flip(app);
     view_port_draw_callback_set(app->view_port, draw_cb, app);
     view_port_input_callback_set(app->view_port, input_cb, app);
     Gui* gui = furi_record_open(RECORD_GUI);
@@ -682,6 +725,36 @@ int32_t tama_para_app(void* p) {
         if(furi_message_queue_get(app->input_queue, &ev, 200) != FuriStatusOk) {
             if(app->busy) view_port_update(app->view_port); // keeps the countdown moving
             continue;
+        }
+        // Hold Up on the menu for about two seconds: turn the screen 180 degrees (device mounted
+        // upside down). The header says "Keep holding..." meanwhile, so it cannot happen by accident.
+        if(ev.key == InputKeyUp) {
+            if(ev.type == InputTypeLong && !app->busy && !app->show_result) {
+                app->up_held = true;
+                app->flip_done = false;
+                app->flip_pending = true;
+                app->up_t0 = furi_get_tick();
+                view_port_update(app->view_port);
+                continue;
+            }
+            if(ev.type == InputTypeRepeat && app->up_held) {
+                if(!app->flip_done && furi_get_tick() - app->up_t0 >= FLIP_HOLD_MS) {
+                    app->flip = !app->flip;
+                    app->flip_done = true;
+                    app->flip_pending = false;
+                    apply_flip(app);
+                    save_flip(app);
+                    view_port_update(app->view_port);
+                }
+                continue; // no cursor movement while the key is held for the flip
+            }
+            if(ev.type == InputTypeRelease) {
+                app->up_held = false;
+                if(app->flip_pending) {
+                    app->flip_pending = false;
+                    view_port_update(app->view_port);
+                }
+            }
         }
         if(ev.type != InputTypeShort && ev.type != InputTypeRepeat) continue;
 
