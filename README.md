@@ -185,7 +185,13 @@ Back up the flash first (see Item table) if you ever add them.
 
 - Protocol notes: GMMan, [tama-para-research](https://github.com/GMMan/tama-para-research) (also the sprite format
   used by `make_icons.py`). Item names and ids were checked against a Paradise ROM dump and the community
-  item list. Paramix Studio was used as a way to read the ROM; none of its code is included.
+  item list.
+- PatchiLab (PatchiLab.dll): its gift flow, item table (ids, categories, costs) and packet details were read from
+  the disassembled library. None of its code is included. Credit to its author; I could not find a name.
+- Paramix Studio by mameise was used as a way to read the ROM and decode item names; none of its code is included.
+- The shop codes list on the Tamagotchi Fandom wiki (community-maintained) was used to check item coverage.
+- Built for the Flipper Zero with [ufbt](https://github.com/flipperdevices/flipperzero-ufbt); tested on Unleashed
+  firmware (unlshd-093).
 - Built with help from Claude (Anthropic) as a coding assistant. Tested on real hardware by Dave Barsh.
 - Licence: MIT, see LICENSE. It covers this code only, not the Tamagotchi game, its data or artwork.
 - Tamagotchi is a trademark of Bandai. This project contains no firmware, ROM data or game graphics: you need
