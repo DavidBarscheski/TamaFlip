@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Hold Up for about two seconds on the menu to flip the screen 180 degrees; the setting is remembered.
+- README: new "If a run times out or fails" section for connection problems.
 - README: the item table now notes which ROM editions it was checked against.
 
 ## 1.0.0

@@ -74,6 +74,21 @@ The menu has three rows: category, item and the buttons **Send gift** / **Ping**
 
 The item picker has 7 categories (food, snack, small toy, large toy, planet hat, accessory, glasses) and 385 items.
 
+## If a run times out or fails
+
+Most failures are a bad connection, not the app. Open `log.txt` (see below) and look at the last lines of the failed run:
+
+| What the log shows | What it usually means | What to try |
+|---|---|---|
+| `Timeout (no reply)` and nothing from the Tama (`<` lines) | No contact at all, or the Tama is not on the Sent Gift screen | Check the 3 prongs sit firmly; reseat the connector; start again |
+| `< PKT 2` and one chunk, then silence | The link dropped right after it started | Hold the connector still; reseat it |
+| We send `PKT 4` again and again, the Tama answers `ENQ 0` or `CAN` | The Tama hears nothing from the Flipper (the Flipper-to-Tama data line is not touching) | Check the data pin or contact on the Flipper side first, then the Tama's contact |
+| A garbled `< ?AK`, then `NAK`, then `CAN` | A byte was corrupted on the wire (loose or dirty contact, too long a wire) | Clean the contacts; keep the wire short and steady |
+| `Cancelled (Back pressed)` | You pressed Back | Nothing wrong |
+
+A failed run is harmless: the Tama resyncs and you can simply start again. Mounting the Flipper and the Tama so they
+cannot shift (an adapter or clip) helps a lot. Unplugging while a transfer is running is the other common cause.
+
 ## Item pictures (optional)
 
 If `/ext/apps_data/tamaflip/icons.bin` exists, the item row and the running screen show a 24x24
