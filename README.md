@@ -2,9 +2,14 @@
 
 Send gift items to a Tamagotchi Paradise from a Flipper Zero.
 
-Version 1.0.0 (see CHANGELOG.md). Unofficial fan project, not affiliated with Bandai.
+Version 1.1.0 (see CHANGELOG.md). Unofficial fan project, not affiliated with Bandai.
 
-![Menu](screenshots/menu.png)
+<p>
+  <img src="screenshots/menu.png" alt="Menu" width="45%">
+  <img src="screenshots/menu2.png" alt="Menu with the gift count selected" width="45%">
+</p>
+
+Left: the menu. Right: the gift count in the header selected, to send several gifts in a row.
 
 Talks to a Tamagotchi Paradise over its 3-prong UART link ("TCP" protocol from
 GMMan/tama-para-research, with details confirmed from the disassembled PatchiLab.dll and then
@@ -50,12 +55,17 @@ main screen). For Unleashed firmware run `py -m ufbt update --index-url=https://
 
 ## Using it
 
-The menu has three rows: category, item and the buttons **Send gift** / **Ping**.
+The menu has four rows: the gift count (in the header, `x1` to `x99`), category, item and the buttons **Send gift** / **Ping**.
 
 - Up/Down move between rows. Left/Right change the category or item (hold to move faster) or pick a button.
+- **Send several gifts in a row:** go up to the header row (`TAMAFLIP x1`) and set the count with Left/Right (hold to
+  change by 5). Send gift then runs that many rounds. Each round works like a single gift: on the Tama open
+  **Connect > Sent Gift**, press B, and choose **Don't Give**. The app sends the item, pauses 1 s and waits for the
+  next round (the header shows `GIFT 3 of 10`). A failed round is retried once, then the run stops. Back stops it
+  at any time, and the result screen says how many were sent. The log gets one block per round.
 - OK on the item row sends that item; OK on the button row runs the highlighted button.
 - While an action runs the screen tells you what to do on the Tama, with a countdown bar for the 60 s waits.
-  Back stops it. When it ends a result screen (Gift sent / Didn't work / Cancelled) shows; any key closes it.
+  Back stops it. When it ends a result screen (Gift sent / Didn't work / Cancelled, or "7 of 10 sent" for several gifts) shows; any key closes it.
   A second Back on the menu exits.
 - **Hold Up for about two seconds** on the menu (the header says "Keep holding...") turns the screen 180 degrees (for a Flipper mounted upside down in an adapter). The buttons
   follow the screen, and the choice is saved in `/ext/apps_data/tamaflip/settings.txt`. Hold Up again to turn it back.

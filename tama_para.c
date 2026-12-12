@@ -9,7 +9,7 @@
 //
 // The protocol secret is read from the SD card (see README), not compiled in.
 //
-// Screens: menu (category / item / Send gift or Ping), a live "what to do on the Tama" screen with
+// Screens: menu (gift count / category / item / Send gift or Ping), a live "what to do on the Tama" screen with
 // a countdown while an action runs, and a result screen.
 
 #include <furi.h>
@@ -36,6 +36,7 @@
 #define ICON_BYTES (ICON_W / 8 * ICON_H)
 #define ICON_HDR 8
 #define FLIP_HOLD_MS 2000 // hold Up this long (after the long-press event) to flip the screen
+#define QUEUE_MAX 99
 #define UI_WAIT_MS 60000 // the app waits this long for the Tama to start and for the player to choose
 
 typedef enum { ActPing, ActGift } Action;
@@ -52,7 +53,8 @@ typedef enum {
 typedef enum { ResultNone = 0, ResultOk, ResultFail, ResultCancelled } ResultKind;
 
 typedef enum {
-    RowType = 0,
+    RowTimes = 0,
+    RowType,
     RowItem,
     RowAction,
     RowCount,
@@ -86,6 +88,7 @@ typedef struct {
 
     // menu state
     uint8_t row;
+    uint8_t times; // how many times to send the item (1..QUEUE_MAX)
     uint8_t type; // item category
     uint16_t item; // index into TAMA_ITEMS (always of the selected type)
     bool act_ping; // Action row: false = Send gift, true = Ping
@@ -100,6 +103,9 @@ typedef struct {
     // running / result state (guarded by mutex)
     uint8_t run_action;
     uint16_t run_item;
+    uint8_t q_total; // queue size of the running/finished run
+    uint8_t q_done; // gifts sent so far
+    uint8_t q_try; // 1-based index of the gift being tried
     volatile uint8_t phase;
     uint32_t phase_t0;
     bool show_result;
@@ -455,6 +461,22 @@ static int draw_item_name(Canvas* canvas, int cx, int y, int max_w, const char* 
 static void draw_menu(Canvas* canvas, App* app) {
     draw_header(canvas, "TAMAFLIP", app->flip_pending ? "Keep holding..." : (app->secret_len ? "Key OK" : "No key"));
 
+    // gift count next to the title; when selected it is inverted (rounded white box, black text)
+    {
+        char cnt[8];
+        snprintf(cnt, sizeof(cnt), "x%u", app->times);
+        canvas_set_font(canvas, FontSecondary);
+        int x0 = 3 + (int)canvas_string_width(canvas, "TAMAFLIP") + 7;
+        int w = (int)canvas_string_width(canvas, cnt);
+        canvas_set_color(canvas, ColorWhite);
+        if(app->row == RowTimes) {
+            canvas_draw_rbox(canvas, x0 - 3, 1, w + 6, 10, 3);
+            canvas_set_color(canvas, ColorBlack);
+        }
+        canvas_draw_str(canvas, x0, 9, cnt);
+        canvas_set_color(canvas, ColorBlack);
+    }
+
     // category row
     canvas_set_font(canvas, FontSecondary);
     draw_center(canvas, 64, 20, 100, TAMA_ITEM_TYPE_NAMES[app->type]);
@@ -497,7 +519,12 @@ static void draw_progress(Canvas* canvas, uint32_t elapsed_ms) {
 
 static void draw_running(Canvas* canvas, App* app) {
     bool ping = app->run_action == ActPing;
-    draw_header(canvas, ping ? "PING" : "SENDING GIFT", "Back = stop");
+    char hd[20];
+    if(ping || app->q_total <= 1)
+        snprintf(hd, sizeof(hd), "%s", ping ? "PING" : "SENDING GIFT");
+    else
+        snprintf(hd, sizeof(hd), "GIFT %u of %u", app->q_try, app->q_total);
+    draw_header(canvas, hd, "Back = stop");
 
     if(!ping) {
         const TamaItem* it = &TAMA_ITEMS[app->run_item];
@@ -564,7 +591,7 @@ static void draw_result(Canvas* canvas, App* app) {
         draw_center(canvas, 64, y, 124, TAMA_ITEMS[app->result_item].name);
         y += 9;
     }
-    if(app->result_kind == ResultOk) {
+    if(app->result_kind == ResultOk && !app->result_reason[0]) {
         if(!ping) draw_center(canvas, 64, y, 124, "Check your Tama");
     } else if(app->result_reason[0]) {
         draw_center(canvas, 64, y, 124, app->result_reason);
@@ -625,39 +652,78 @@ static void finish(App* app, TcpResult r) {
         set_result(app, ResultFail, tcp_result_str(r));
 }
 
+static uint8_t pending_times;
+
 static int32_t worker_cb(void* ctx) {
     App* app = ctx;
     TcpLink l;
     make_link(app, &l);
     furi_stream_buffer_reset(app->rx);
 
-    log_open(app);
-    l.trace = link_trace;
-    {
-        char h[72];
-        snprintf(h, sizeof(h), "=== %s, build %s %s", pending_action == ActPing ? "PING" : "GIFT", __DATE__, __TIME__);
-        link_trace(app, h);
-        if(pending_action == ActGift) {
-            snprintf(h, sizeof(h), "item id %u, secret %u chars", pending_item_id, (unsigned)app->secret_len);
+    uint8_t total = pending_action == ActGift ? pending_times : 1;
+    app->q_total = total;
+    app->q_done = 0;
+    TcpResult r = TcpOk;
+    uint8_t i = 1;
+    bool retried = false;
+    while(i <= total) {
+        app->q_try = i;
+        log_open(app);
+        l.trace = link_trace;
+        {
+            char h[72];
+            snprintf(h, sizeof(h), "=== %s %u/%u, build %s %s", pending_action == ActPing ? "PING" : "GIFT", i, total, __DATE__, __TIME__);
+            link_trace(app, h);
+            if(pending_action == ActGift) {
+                snprintf(h, sizeof(h), "item id %u, secret %u chars", pending_item_id, (unsigned)app->secret_len);
+                link_trace(app, h);
+            }
+        }
+        if(pending_action == ActPing) {
+            r = tcp_echo(&l);
+        } else {
+            uint16_t peer = 0;
+            bool valid = false;
+            r = tcp_gift_exchange(&l, pending_item_id, &peer, &valid);
+        }
+        {
+            char h[72];
+            snprintf(h, sizeof(h), "result: %s%s", tcp_result_str(r), app->cancel ? " (Back pressed)" : "");
             link_trace(app, h);
         }
+        log_close(app);
+        if(r == TcpOk) {
+            app->q_done++;
+            retried = false;
+            i++;
+            if(i <= total) {
+                // short pause, then wait for the next Sent Gift on the Tama
+                for(int t = 0; t < 10 && !app->cancel; t++) furi_delay_ms(100);
+                furi_stream_buffer_reset(app->rx);
+                set_phase(app, PhaseWaitStart);
+            }
+        } else if(r == TcpErrCancelled || app->cancel) {
+            break;
+        } else if(!retried && total > 1) {
+            retried = true; // one retry of the same gift, then stop
+            furi_stream_buffer_reset(app->rx);
+            set_phase(app, PhaseWaitStart);
+        } else {
+            break;
+        }
     }
-
-    TcpResult r;
-    if(pending_action == ActPing) {
-        r = tcp_echo(&l);
+    if(total > 1) {
+        char msg[44];
+        snprintf(msg, sizeof(msg), "%u of %u sent", app->q_done, total);
+        if(r == TcpOk)
+            set_result(app, ResultOk, msg);
+        else if(r == TcpErrCancelled || app->cancel)
+            set_result(app, ResultCancelled, msg);
+        else
+            set_result(app, ResultFail, msg);
     } else {
-        uint16_t peer = 0;
-        bool valid = false;
-        r = tcp_gift_exchange(&l, pending_item_id, &peer, &valid);
+        finish(app, r);
     }
-    {
-        char h[72];
-        snprintf(h, sizeof(h), "result: %s%s", tcp_result_str(r), app->cancel ? " (Back pressed)" : "");
-        link_trace(app, h);
-    }
-    log_close(app);
-    finish(app, r);
     app->busy = false;
     view_port_update(app->view_port);
     return 0;
@@ -678,6 +744,10 @@ static void start_action(App* app, Action act) {
     }
     pending_action = act;
     pending_item_id = TAMA_ITEMS[app->item].id;
+    pending_times = app->times;
+    app->q_try = 1;
+    app->q_total = act == ActGift ? app->times : 1;
+    app->q_done = 0;
     app->cancel = false;
     app->show_result = false;
     set_phase(app, act == ActPing ? PhasePing : PhaseWaitStart);
@@ -697,6 +767,7 @@ int32_t tama_para_app(void* p) {
     app->input_queue = furi_message_queue_alloc(8, sizeof(InputEvent));
     app->rx = furi_stream_buffer_alloc(RX_BUF_SIZE, 1);
     furi_check(app->mutex && app->input_queue && app->rx);
+    app->times = 1;
     select_type(app, 0);
     app->row = RowItem;
     load_secret(app);
@@ -788,10 +859,16 @@ int32_t tama_para_app(void* p) {
         case InputKeyRight: {
             if(app->busy) break;
             int dir = (ev.key == InputKeyRight) ? 1 : -1;
+            if(app->row == RowTimes) {
+                int t = (int)app->times + dir * (ev.type == InputTypeRepeat ? 5 : 1);
+                if(t < 1) t = 1;
+                if(t > QUEUE_MAX) t = QUEUE_MAX;
+                app->times = (uint8_t)t;
+            }
             if(app->row == RowType) select_type(app, dir);
             if(app->row == RowItem) select_item(app, dir * (ev.type == InputTypeRepeat ? 5 : 1));
             if(app->row == RowAction && ev.type == InputTypeShort) app->act_ping = !app->act_ping;
-            if(app->row != RowAction) load_icon(app);
+            if(app->row == RowType || app->row == RowItem) load_icon(app);
             view_port_update(app->view_port);
             break;
         }
